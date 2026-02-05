@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>騎士巡邏動畫 (Knight's Tour)</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #2c3e50;
+            color: white;
+            font-family: sans-serif;
+            margin-top: 50px;
+        }
+        canvas {
+            border: 5px solid #34495e;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            margin-top: 20px;
+        }
+        .controls {
+            margin-top: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #769656;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            transition: 0.3s;
+        }
+        button:hover {
+            background-color: #a3d160;
+        }
+        #status {
+            margin-top: 10px;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>騎士巡邏 (Knight's Tour)</h1>
+    <div id="status">準備開始...</div>
+    <canvas id="chessBoard" width="600" height="600"></canvas>
+    
+    <div class="controls">
+        <button onclick="startTour()">開始巡邏動畫</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('chessBoard');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('status');
+        
+        const N = 8;
+        const tileSize = canvas.width / N;
+        const DX = [1, 2, 2, 1, -1, -2, -2, -1];
+        const DY = [2, 1, -1, -2, -2, -1, 1, 2];
+        
+        let path = [];
+        let animationTimer = null;
+
+        // 檢查座標是否合法
+        function isValid(x, y, board) {
+            return x >= 0 && x < N && y >= 0 && y < N && board[x][y] === 0;
+        }
+
+        // 取得該格點的度數 (Warnsdorff's Rule: 計算下一步有多少種走法)
+        function getDegree(x, y, board) {
+            let count = 0;
+            for (let i = 0; i < 8; i++) {
+                if (isValid(x + DX[i], y + DY[i], board)) count++;
+            }
+            return count;
+        }
+
+        // 核心演算法：找出整條路徑
+        function solveTour() {
+            let board = Array.from({ length: N }, () => Array(N).fill(0));
+            let currX = Math.floor(Math.random() * N); // 隨機起始點
+            let currY = Math.floor(Math.random() * N);
+            
+            let tempPath = [[currX, currY]];
+            board[currX][currY] = 1;
+
+            for (let step = 1; step < N * N; step++) {
+                let minDegIdx = -1;
+                let minDeg = 9;
+
+                // 隨機打亂方向順序，增加路徑多樣性
+                let indices = [0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5);
+
+                for (let i of indices) {
+                    let nextX = currX + DX[i];
+                    let nextY = currY + DY[i];
+                    
+                    if (isValid(nextX, nextY, board)) {
+                        let degree = getDegree(nextX, nextY, board);
+                        if (degree < minDeg) {
+                            minDeg = degree;
+                            minDegIdx = i;
+                        }
+                    }
+                }
+
+                if (minDegIdx === -1) return null; // 失敗，此規則通常能一次成功
+
+                currX += DX[minDegIdx];
+                currY += DY[minDegIdx];
+                board[currX][currY] = 1;
+                tempPath.push([currX, currY]);
+            }
+            return tempPath;
+        }
+
+        // 繪製棋盤
+        function drawBoard() {
+            for (let i = 0; i < N; i++) {
+                for (let j = 0; j < N; j++) {
+                    ctx.fillStyle = (i + j) % 2 === 0 ? '#eeeed2' : '#769656';
+                    ctx.fillRect(i * tileSize, j * tileSize, tileSize, tileSize);
+                }
+            }
+        }
+
+        // 繪製動畫每一幀
+        function animate(step) {
+            if (step >= path.length) {
+                statusText.innerText = "巡邏完成！";
+                return;
+            }
+
+            const [x, y] = path[step];
+            const centerX = x * tileSize + tileSize / 2;
+            const centerY = y * tileSize + tileSize / 2;
+
+            // 標註步數數字
+            ctx.fillStyle = "#e74c3c";
+            ctx.font = "bold 20px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(step + 1, centerX, centerY);
+
+            // 繪製連線
+            if (step > 0) {
+                const [prevX, prevY] = path[step - 1];
+                ctx.beginPath();
+                ctx.moveTo(prevX * tileSize + tileSize / 2, prevY * tileSize + tileSize / 2);
+                ctx.lineTo(centerX, centerY);
+                ctx.strokeStyle = "rgba(231, 76, 60, 0.6)";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            statusText.innerText = `目前步數: ${step + 1} / 64`;
+            animationTimer = setTimeout(() => animate(step + 1), 100);
+        }
+
+        function startTour() {
+            clearTimeout(animationTimer);
+            drawBoard();
+            path = solveTour();
+            
+            if (!path) {
+                statusText.innerText = "計算失敗，請再試一次！";
+                return;
+            }
+            
+            animate(0);
+        }
+
+        // 初始化棋盤
+        drawBoard();
+
+    </script>
+</body>
+</html>
